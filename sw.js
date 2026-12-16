@@ -1,5 +1,5 @@
 // Άλλαξε το VERSION κάθε φορά που αλλάζεις αρχεία, αλλιώς το κινητό κρατάει τα παλιά.
-const VERSION = 'exoda-v2';
+const VERSION = 'exoda-v3';
 const ASSETS = [
   './',
   'index.html',

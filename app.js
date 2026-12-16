@@ -124,18 +124,44 @@ async function refresh() {
   render();
 }
 
-/* ---------- Toast ---------- */
+/* ---------- Ειδοποιήσεις ---------- */
 let toastTimer;
-function toast(text, actionLabel, action) {
+function toast(text, actionLabel, action, type = 'success') {
+  const box = $('toast');
   $('toast-text').textContent = text;
   const button = $('toast-action');
   button.hidden = !action;
   button.textContent = actionLabel || '';
-  button.onclick = () => { $('toast').hidden = true; action(); };
-  $('toast').hidden = false;
+  button.onclick = () => { box.hidden = true; action(); };
+  box.dataset.type = type;
+  box.hidden = true;
+  void box.offsetWidth; // ξαναξεκινά το animation
+  box.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { $('toast').hidden = true; }, 5000);
+  toastTimer = setTimeout(() => { box.hidden = true; }, 5000);
 }
+
+function ask({ title, text, ok, danger = false, cancel = true }) {
+  const dialog = $('ask-dialog');
+  $('ask-title').textContent = title;
+  $('ask-text').textContent = text;
+  $('ask-ok').textContent = ok;
+  $('ask-ok').className = `btn ${danger ? 'danger-solid' : 'primary'}`;
+  $('ask-cancel').hidden = !cancel;
+  dialog.returnValue = '';
+  dialog.showModal();
+  return new Promise(resolve =>
+    dialog.addEventListener('close', () => resolve(dialog.returnValue === 'ok'), { once: true }));
+}
+
+function markInvalid(id) {
+  const field = $(id);
+  field.classList.remove('shake');
+  void field.offsetWidth;
+  field.classList.add('invalid', 'shake');
+  navigator.vibrate?.(40);
+}
+const clearInvalid = id => $(id).classList.remove('invalid', 'shake');
 
 /* ---------- Νέο έξοδο ---------- */
 function renderAdd() {
@@ -147,8 +173,9 @@ function renderAdd() {
       className: 'chip',
       role: 'radio',
       'aria-checked': String(c.id === state.addCategory),
-      onclick: () => { state.addCategory = c.id; renderAdd(); },
-    }, el('span', { className: 'emoji' }, c.icon), c.name)));
+      onclick: () => { state.addCategory = c.id; clearInvalid('category-field'); renderAdd(); },
+    }, el('span', { className: 'tile' }, c.icon), c.name)));
+  syncDateButtons();
   $('today-total').textContent = `Σήμερα: ${fmt(sum(state.expenses.filter(e => e.date === today())))}`;
 }
 
@@ -156,9 +183,14 @@ async function saveNew(event) {
   event.preventDefault();
   const cents = parseAmount($('add-amount').value);
   const date = $('add-date').value;
-  if (!cents) { toast('Γράψε ένα έγκυρο ποσό, π.χ. 12,50'); $('add-amount').focus(); return; }
-  if (!state.addCategory) { toast('Διάλεξε κατηγορία'); return; }
-  if (!isDate(date)) { toast('Διάλεξε ημερομηνία'); return; }
+  if (!cents) markInvalid('amount-field');
+  if (!state.addCategory) markInvalid('category-field');
+  if (!cents || !state.addCategory) {
+    $(cents ? 'category-field' : 'amount-field').scrollIntoView({ block: 'nearest' });
+    if (!cents && state.addCategory) $('add-amount').focus();
+    return;
+  }
+  if (!isDate(date)) { toast('Διάλεξε ημερομηνία', null, null, 'error'); return; }
 
   const expense = {
     id: crypto.randomUUID(),
@@ -180,7 +212,7 @@ async function saveNew(event) {
     $('add-note').value = expense.note;
     state.addCategory = categoryId;
     renderAdd();
-    toast('Δεν αποθηκεύτηκε. Έλεγξε τον χώρο του κινητού.');
+    toast('Δεν αποθηκεύτηκε. Έλεγξε τον χώρο του κινητού.', null, null, 'error');
     return;
   }
   document.activeElement.blur();
@@ -195,6 +227,13 @@ async function saveNew(event) {
 function setAddDate(value, touched) {
   $('add-date').value = value;
   state.addDateTouched = touched;
+  syncDateButtons();
+}
+
+function syncDateButtons() {
+  const value = $('add-date').value;
+  $('add-today').setAttribute('aria-pressed', String(value === today()));
+  $('add-yesterday').setAttribute('aria-pressed', String(value === addDays(today(), -1)));
 }
 
 /* ---------- Πίνακας ---------- */
@@ -224,6 +263,16 @@ function renderDash() {
   renderLines(list);
 }
 
+function percentages(values, total) {
+  const result = values.map(v => Math.floor((v * 100) / total));
+  const left = 100 - result.reduce((a, b) => a + b, 0);
+  values.map((v, i) => [(v * 100) % total, i])
+    .sort((a, b) => b[0] - a[0] || a[1] - b[1])
+    .slice(0, left)
+    .forEach(([, i]) => { result[i] += 1; });
+  return result;
+}
+
 function renderCategories(list, total) {
   const totals = new Map();
   for (const e of list) totals.set(e.categoryId, (totals.get(e.categoryId) || 0) + e.amountCents);
@@ -232,9 +281,9 @@ function renderCategories(list, total) {
   const max = rows.length ? rows[0][1] : 0;
 
   $('cat-card').hidden = !rows.length;
-  $('by-category').replaceChildren(...rows.map(([id, cents]) => {
+  const shares = rows.length ? percentages(rows.map(r => r[1]), total) : [];
+  $('by-category').replaceChildren(...rows.map(([id, cents], i) => {
     const c = category(id);
-    const share = Math.round((cents / total) * 100);
     const fill = el('span', { className: 'bar-fill' });
     fill.style.width = `${(cents / max) * 100}%`;
     return el('button', {
@@ -243,10 +292,12 @@ function renderCategories(list, total) {
       'aria-pressed': String(state.filter === id),
       onclick: () => { state.filter = state.filter === id ? null : id; renderDash(); },
     },
-    el('span', { className: 'bar-top' },
-      el('span', {}, `${c.icon} ${c.name}`),
-      el('span', { className: 'value' }, `${fmt(cents)} · ${share < 1 ? '<1' : share}%`)),
-    el('span', { className: 'bar-track' }, fill));
+    el('span', { className: 'tile' }, c.icon),
+    el('span', { className: 'bar-body' },
+      el('span', { className: 'bar-top' },
+        el('span', {}, c.name),
+        el('span', { className: 'value' }, `${fmt(cents)} `, el('small', {}, `${shares[i] || '<1'}%`))),
+      el('span', { className: 'bar-track' }, fill)));
   }));
 }
 
@@ -317,7 +368,7 @@ function renderLines(list) {
     }
     const c = category(e.categoryId);
     nodes.push(el('button', { type: 'button', className: 'line', onclick: () => openExpense(e) },
-      el('span', { className: 'emoji' }, c.icon),
+      el('span', { className: 'tile' }, c.icon),
       el('span', { className: 'what' }, c.name, el('small', {}, e.note)),
       el('span', { className: 'value' }, fmt(e.amountCents))));
   }
@@ -376,7 +427,7 @@ async function deleteExpense() {
 function renderSettings() {
   const item = (c, action, onclick) => el('li', {},
     el('button', { type: 'button', className: 'item', onclick },
-      el('span', { className: 'emoji' }, c.icon),
+      el('span', { className: 'tile' }, c.icon),
       el('span', { className: 'grow' }, c.name),
       el('span', { className: 'muted' }, action)));
   $('category-list').replaceChildren(...state.categories.filter(c => !c.hidden)
@@ -424,10 +475,10 @@ async function saveCategory(event) {
 async function deleteCategory() {
   const c = state.editingCategory;
   const used = state.expenses.some(e => e.categoryId === c.id);
-  const question = used
-    ? `Η κατηγορία «${c.name}» έχει έξοδα. Θα κρυφτεί, τα έξοδα μένουν. Συνέχεια;`
-    : `Να διαγραφεί η κατηγορία «${c.name}»;`;
-  if (!confirm(question)) return;
+  const confirmed = await ask(used
+    ? { title: `Απόκρυψη «${c.name}»;`, text: 'Έχει έξοδα, οπότε θα κρυφτεί. Τα έξοδα μένουν.', ok: 'Απόκρυψη' }
+    : { title: `Διαγραφή «${c.name}»;`, text: 'Η κατηγορία δεν έχει έξοδα.', ok: 'Διαγραφή', danger: true });
+  if (!confirmed) return;
   if (used) await put('categories', { ...c, hidden: true });
   else await remove('categories', c.id);
   $('category-dialog').close();
@@ -487,10 +538,16 @@ async function importBackup(event) {
   try {
     backup = readBackup(JSON.parse(await file.text()));
   } catch {
-    alert('Το αρχείο δεν είναι έγκυρο αντίγραφο της εφαρμογής.');
+    await ask({ title: 'Μη έγκυρο αρχείο', text: 'Δεν είναι αντίγραφο αυτής της εφαρμογής.', ok: 'Εντάξει', cancel: false });
     return;
   }
-  if (!confirm(`Θα αντικατασταθούν ΟΛΑ τα τωρινά δεδομένα (${state.expenses.length} έξοδα) με τα ${backup.expenses.length} του αρχείου. Συνέχεια;`)) return;
+  const replace = await ask({
+    title: 'Αντικατάσταση δεδομένων;',
+    text: `Όλα τα τωρινά (${state.expenses.length} έξοδα) θα αντικατασταθούν με τα ${backup.expenses.length} του αρχείου.`,
+    ok: 'Αντικατάσταση',
+    danger: true,
+  });
+  if (!replace) return;
   // Μία συναλλαγή: ή γράφονται όλα ή τίποτα.
   await tx(['categories', 'expenses'], 'readwrite', t => {
     for (const name of ['categories', 'expenses']) {
@@ -537,7 +594,8 @@ function bind() {
     b.addEventListener('click', () => b.closest('dialog').close()));
 
   $('add-form').addEventListener('submit', saveNew);
-  $('add-date').addEventListener('change', () => { state.addDateTouched = true; });
+  $('add-date').addEventListener('change', () => { state.addDateTouched = true; syncDateButtons(); });
+  $('add-amount').addEventListener('input', () => clearInvalid('amount-field'));
   $('add-today').addEventListener('click', () => setAddDate(today(), false));
   $('add-yesterday').addEventListener('click', () => setAddDate(addDays(today(), -1), true));
 
@@ -571,6 +629,7 @@ function bind() {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) return;
     if (!state.addDateTouched) $('add-date').value = today();
+    syncDateButtons();
     render();
   });
 }

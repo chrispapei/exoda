@@ -10,7 +10,7 @@
   function apply() {
     const dark = saved ? saved === 'dark' : system.matches;
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-    document.querySelector('meta[name="theme-color"]').content = dark ? '#191919' : '#ffffff';
+    document.querySelector('meta[name="theme-color"]').content = dark ? '#101116' : '#f5f5fa';
     const toggle = document.getElementById('theme-toggle');
     if (toggle) toggle.checked = dark;
   }
