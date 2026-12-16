@@ -1,0 +1,7 @@
+{
+  "appId": "gr.chrispapei.exoda",
+  "appName": "Έξοδα",
+  "webDir": "www",
+  "android": { "backgroundColor": "#101116" },
+  "plugins": { "CapacitorSQLite": { "androidIsEncryption": false } }
+}
