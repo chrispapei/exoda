@@ -11,9 +11,13 @@
 </head>
 <body>
   <main>
-    <!-- Νέο έξοδο -->
-    <section id="view-add" class="view">
-      <header><h1>Νέο έξοδο</h1><p class="muted" id="today-total"></p></header>
+    <!-- Νέα κίνηση -->
+    <section id="view-add" class="view" data-kind="expense">
+      <div class="segmented kind-switch" role="group" aria-label="Είδος">
+        <button type="button" data-add-kind="expense">− Έξοδο</button>
+        <button type="button" data-add-kind="income">+ Έσοδο</button>
+      </div>
+      <header><h1 id="add-title">Νέο έξοδο</h1><p class="muted" id="today-total"></p></header>
       <form id="add-form" autocomplete="off" novalidate>
         <div id="amount-field">
           <label class="amount-card">
@@ -39,7 +43,7 @@
       </form>
     </section>
 
-    <!-- Πίνακας -->
+    <!-- Πίνακας εξόδων -->
     <section id="view-dash" class="view" hidden>
       <div class="segmented" role="group" aria-label="Περίοδος">
         <button type="button" data-mode="month">Μήνας</button>
@@ -55,6 +59,7 @@
       </div>
 
       <div class="card hero">
+        <div class="muted">Έξοδα</div>
         <div class="hero-value" id="total"></div>
         <div class="muted" id="total-sub"></div>
       </div>
@@ -79,6 +84,85 @@
       </div>
     </section>
 
+    <!-- Αναφορά: έσοδα και έξοδα μαζί -->
+    <section id="view-report" class="view" hidden>
+      <header class="head-row">
+        <h1>Αναφορά</h1>
+        <button type="button" class="btn small-btn" id="r-export">⇪ CSV</button>
+      </header>
+      <div class="segmented" role="group" aria-label="Περίοδος αναφοράς">
+        <button type="button" data-rmode="month">Μήνας</button>
+        <button type="button" data-rmode="range">Από – Έως</button>
+      </div>
+      <div class="period" id="r-month-nav">
+        <button type="button" class="btn icon" id="r-prev" aria-label="Προηγούμενος μήνας">‹</button>
+        <label class="period-label">
+          <span id="r-month-text"></span>
+          <input type="month" id="r-month-picker" aria-label="Επιλογή μήνα">
+        </label>
+        <button type="button" class="btn icon" id="r-next" aria-label="Επόμενος μήνας">›</button>
+      </div>
+      <div id="r-range" class="range-box" hidden>
+        <div class="row dates">
+          <label>Από<input type="date" id="r-from"></label>
+          <label>Έως<input type="date" id="r-to"></label>
+        </div>
+        <div class="pills" id="r-presets"></div>
+      </div>
+
+      <div class="filters">
+        <div class="segmented mini" role="group" aria-label="Είδος">
+          <button type="button" data-rkind="all">Όλα</button>
+          <button type="button" data-rkind="income">Έσοδα</button>
+          <button type="button" data-rkind="expense">Έξοδα</button>
+        </div>
+        <div class="filter-row">
+          <button type="button" class="btn filter-btn" id="r-cats-btn"></button>
+          <input type="search" id="r-search" placeholder="🔍 Αναζήτηση" aria-label="Αναζήτηση σε σημειώσεις και κατηγορίες">
+        </div>
+        <div class="pills" id="r-cat-pills"></div>
+      </div>
+
+      <div class="kpis" id="r-kpis"></div>
+      <div class="card rate-card" id="r-rate"></div>
+
+      <div class="card" id="r-chart-card">
+        <div class="card-head">
+          <h2 id="r-chart-title">Έσοδα και έξοδα</h2>
+          <div class="legend"><span class="dot inc"></span>Έσοδα <span class="dot exp"></span>Έξοδα</div>
+        </div>
+        <div id="r-readout" class="readout"></div>
+        <div id="r-chart"></div>
+      </div>
+
+      <div class="card" id="r-cats-card">
+        <h2>Ανά κατηγορία</h2>
+        <div id="r-by-category"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Αναλυτικά</h2>
+          <span class="muted small-text" id="r-count"></span>
+        </div>
+        <div id="r-lines"></div>
+      </div>
+    </section>
+
+    <!-- Κουμπαράς -->
+    <section id="view-savings" class="view" hidden>
+      <header class="head-row">
+        <h1>Κουμπαράς</h1>
+        <button type="button" class="btn small-btn" id="new-goal">+ Στόχος</button>
+      </header>
+      <div class="card hero savings-hero">
+        <div class="muted">Έχεις αποταμιεύσει</div>
+        <div class="hero-value" id="sv-total"></div>
+        <div class="muted" id="sv-sub"></div>
+      </div>
+      <div id="goals"></div>
+    </section>
+
     <!-- Ρυθμίσεις -->
     <section id="view-settings" class="view" hidden>
       <header><h1>Ρυθμίσεις</h1></header>
@@ -89,6 +173,10 @@
         <div class="card-head">
           <h2>Κατηγορίες</h2>
           <button type="button" class="btn" id="new-category">+ Νέα</button>
+        </div>
+        <div class="segmented mini" role="group" aria-label="Είδος κατηγοριών">
+          <button type="button" data-skind="expense">Εξόδων</button>
+          <button type="button" data-skind="income">Εσόδων</button>
         </div>
         <ul class="list" id="category-list"></ul>
         <div id="hidden-wrap" hidden>
@@ -110,12 +198,14 @@
   <nav class="tabs">
     <button type="button" data-view="add"><span class="icon-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></span>Νέο</button>
     <button type="button" data-view="dash"><span class="icon-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-8M12 20V4M19 20v-11"/></svg></span>Πίνακας</button>
+    <button type="button" data-view="report"><span class="icon-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16M6 15l4-5 3 3 5-7"/></svg></span>Αναφορά</button>
+    <button type="button" data-view="savings"><span class="icon-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 11a7 6 0 0 1 13-2h2v4h-2a7 7 0 0 1-3 3v3h-3v-2h-2v2H7v-3.5A6 6 0 0 1 5 11z"/><path d="M10 6.5h3"/></svg></span>Κουμπαράς</button>
     <button type="button" data-view="settings"><span class="icon-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></span>Ρυθμίσεις</button>
   </nav>
 
   <dialog id="expense-dialog">
     <form id="expense-form" novalidate>
-      <h2>Επεξεργασία εξόδου</h2>
+      <h2 id="edit-title">Επεξεργασία</h2>
       <label>Ποσό (€)<input id="edit-amount" inputmode="decimal"></label>
       <label>Κατηγορία<select id="edit-category"></select></label>
       <label>Ημερομηνία<input type="date" id="edit-date"></label>
@@ -134,14 +224,77 @@
     <form id="category-form" novalidate>
       <h2 id="category-title"></h2>
       <label>Όνομα<input id="cat-name" maxlength="30"></label>
-      <label>Εικονίδιο (emoji)<input id="cat-icon" maxlength="8"></label>
-      <div class="emoji-row" id="emoji-row"></div>
+      <div class="icon-choice">
+        <span class="tile big-tile" id="cat-preview" aria-hidden="true"></span>
+        <label>Εικονίδιο: διάλεξε ή γράψε δικό σου<input id="cat-icon" maxlength="8"></label>
+      </div>
+      <div class="emoji-picker" id="cat-emoji"></div>
       <p class="error" id="cat-error" role="alert"></p>
       <div class="actions">
         <button type="button" class="btn danger" id="cat-delete">Διαγραφή</button>
         <span class="spacer"></span>
         <button type="button" class="btn" data-close>Άκυρο</button>
         <button type="submit" class="btn primary">Αποθήκευση</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="cats-dialog">
+    <form id="cats-form" novalidate>
+      <h2>Φίλτρο κατηγοριών</h2>
+      <div class="pills">
+        <button type="button" class="pill" id="cats-all">Όλες</button>
+        <button type="button" class="pill" id="cats-none">Καμία</button>
+      </div>
+      <div id="cats-list" class="check-list"></div>
+      <div class="actions">
+        <span class="spacer"></span>
+        <button type="button" class="btn" data-close>Άκυρο</button>
+        <button type="submit" class="btn primary">Εφαρμογή</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="goal-dialog">
+    <div id="goal-detail"></div>
+    <div class="actions">
+      <button type="button" class="btn" id="goal-edit">Επεξεργασία</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn" data-close>Κλείσιμο</button>
+    </div>
+  </dialog>
+
+  <dialog id="goal-edit-dialog">
+    <form id="goal-form" novalidate>
+      <h2 id="goal-form-title"></h2>
+      <label>Όνομα στόχου<input id="goal-name" maxlength="40" placeholder="π.χ. Διακοπές, Αυτοκίνητο"></label>
+      <label>Ποσό στόχου (€, προαιρετικά)<input id="goal-target" inputmode="decimal" placeholder="π.χ. 1.500"></label>
+      <div class="icon-choice">
+        <span class="tile big-tile" id="goal-preview" aria-hidden="true"></span>
+        <label>Εικονίδιο: διάλεξε ή γράψε δικό σου<input id="goal-icon" maxlength="8"></label>
+      </div>
+      <div class="emoji-picker" id="goal-emoji"></div>
+      <p class="error" id="goal-error" role="alert"></p>
+      <div class="actions">
+        <button type="button" class="btn danger" id="goal-delete">Διαγραφή</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn" data-close>Άκυρο</button>
+        <button type="submit" class="btn primary">Αποθήκευση</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="move-dialog">
+    <form id="move-form" novalidate>
+      <h2 id="move-title"></h2>
+      <label>Ποσό (€)<input id="move-amount" inputmode="decimal" placeholder="0,00"></label>
+      <label>Ημερομηνία<input type="date" id="move-date"></label>
+      <label>Σημείωση<input id="move-note" maxlength="200" placeholder="προαιρετικά"></label>
+      <p class="error" id="move-error" role="alert"></p>
+      <div class="actions">
+        <span class="spacer"></span>
+        <button type="button" class="btn" data-close>Άκυρο</button>
+        <button type="submit" class="btn primary" id="move-save">Αποθήκευση</button>
       </div>
     </form>
   </dialog>
@@ -159,6 +312,7 @@
 
   <div id="toast" role="status" hidden><span id="toast-text"></span><button type="button" id="toast-action" hidden></button></div>
 
+  <script src="emoji.js"></script>
   <script src="db.js"></script>
   <script src="app.js"></script>
 </body>
