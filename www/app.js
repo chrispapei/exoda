@@ -1056,8 +1056,8 @@ async function shareFile(path, data, title) {
   }
 }
 
-async function exportBackup() {
-  const backup = {
+function backupJson() {
+  return JSON.stringify({
     app: 'exoda',
     version: 2,
     exportedAt: new Date().toISOString(),
@@ -1065,11 +1065,42 @@ async function exportBackup() {
     expenses: state.entries,
     goals: state.goals,
     goalMoves: state.moves,
-  };
-  if (!(await shareFile(`exoda-backup-${today()}.json`, JSON.stringify(backup, null, 2), 'Αντίγραφο Έξοδα'))) return;
+  }, null, 2);
+}
+
+async function backupDone(message) {
   await setLastBackup(Date.now());
   await refresh();
-  toast('Το αντίγραφο στάλθηκε');
+  toast(message);
+}
+
+// Κοινή χρήση: Drive, email, Viber κ.λπ.
+async function shareBackup() {
+  if (await shareFile(`exoda-backup-${today()}.json`, backupJson(), 'Αντίγραφο Έξοδα')) await backupDone('Το αντίγραφο στάλθηκε');
+}
+
+// Αποθήκευση στο κινητό, στον φάκελο Documents/Exoda (Έγγραφα), χωρίς να φύγει από τη συσκευή.
+async function saveBackupLocally() {
+  const { Filesystem } = window.Capacitor.Plugins;
+  const now = new Date();
+  const name = `exoda-backup-${today()}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}.json`;
+  const write = () => Filesystem.writeFile({
+    path: `Exoda/${name}`, data: backupJson(), directory: 'DOCUMENTS', encoding: 'utf8', recursive: true,
+  });
+  try {
+    try {
+      await write();
+    } catch (error) {
+      // Παλιότερα Android (10–12) ζητούν άδεια για τον φάκελο Έγγραφα.
+      if ((await Filesystem.requestPermissions()).publicStorage !== 'granted') throw error;
+      await write();
+    }
+  } catch (error) {
+    console.error(error);
+    await ask({ title: 'Δεν αποθηκεύτηκε', text: 'Το κινητό δεν επέτρεψε την εγγραφή στα Έγγραφα. Δοκίμασε την «Κοινή χρήση» και διάλεξε «Αποθήκευση».', ok: 'Εντάξει', cancel: false });
+    return;
+  }
+  await backupDone(`Αποθηκεύτηκε στα Έγγραφα › Exoda › ${name}`);
 }
 
 // Ελέγχει το αρχείο πριν αγγίξουμε τη βάση και κρατάει μόνο τα γνωστά πεδία.
@@ -1287,7 +1318,8 @@ function bind() {
   $('category-form').addEventListener('submit', saveCategory);
   $('cat-delete').addEventListener('click', deleteCategory);
   categoryEmoji = emojiPicker($('cat-emoji'), $('cat-icon'), $('cat-preview'), '🏷️');
-  $('export').addEventListener('click', exportBackup);
+  $('export').addEventListener('click', saveBackupLocally);
+  $('share-backup').addEventListener('click', shareBackup);
   $('import').addEventListener('change', importBackup);
 
   // Η εφαρμογή μένει ανοιχτή στο κινητό: ενημέρωσε το «σήμερα» όταν επιστρέφεις.

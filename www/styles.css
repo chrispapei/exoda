@@ -472,3 +472,5 @@ dialog label.check-row { display: flex; align-items: center; gap: 12px; margin: 
 @keyframes confetti-fall { to { transform: translate(var(--drift), 105vh) rotate(var(--spin)); opacity: .9; } }
 @keyframes bob { 50% { transform: translateY(-6px) rotate(-4deg); } }
 .kpis .kpi:only-child { grid-column: 1 / -1; }
+.backup-actions { display: flex; flex-direction: column; gap: 8px; }
+.backup-actions .btn.file { margin-top: 0; }

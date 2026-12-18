@@ -188,8 +188,12 @@
         <h2>Αντίγραφο ασφαλείας</h2>
         <p class="muted">Τα δεδομένα υπάρχουν μόνο σε αυτό το κινητό. Κράτα αντίγραφο και έξω από αυτό (π.χ. Google Drive).</p>
         <p id="backup-status"></p>
-        <button type="button" class="btn primary" id="export">Αποθήκευση αντιγράφου</button>
-        <label class="btn file">Επαναφορά από αρχείο<input type="file" id="import"></label>
+        <div class="backup-actions">
+          <button type="button" class="btn primary" id="export">💾 Αποθήκευση στο κινητό</button>
+          <button type="button" class="btn" id="share-backup">↗ Κοινή χρήση (Drive, email…)</button>
+          <label class="btn file">📂 Επαναφορά από αρχείο<input type="file" id="import"></label>
+        </div>
+        <p class="muted small-text">Η αποθήκευση γράφει στα <strong>Έγγραφα › Exoda</strong> του κινητού. Για προστασία αν χαθεί το κινητό, στείλε κάπου κι ένα αντίγραφο.</p>
       </div>
       <p class="muted small" id="storage-info"></p>
     </section>
